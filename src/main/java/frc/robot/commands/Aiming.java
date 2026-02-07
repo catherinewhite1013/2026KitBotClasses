@@ -2,10 +2,14 @@ package frc.robot.commands;
 
 import static frc.robot.Constants.DriveConstants.*;
 
+import java.util.Optional;
+
 import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Translation2d;
+import edu.wpi.first.wpilibj.DriverStation;
+import edu.wpi.first.wpilibj.DriverStation.Alliance;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.Command;
 import frc.robot.subsystems.CANDriveSubsystem;
@@ -15,6 +19,9 @@ public class Aiming extends Command{
     private Rotation2d targetAngle;
     private final PIDController pidController;
     private static double currentAngle;
+    private static Translation2d toTarget;
+    private static Translation2d hubPosition;
+    Optional<Alliance> alliance = DriverStation.getAlliance();
 
     public Aiming(CANDriveSubsystem driveSubsystem){
         this.driveSubsystem = driveSubsystem;
@@ -24,19 +31,36 @@ public class Aiming extends Command{
 
         addRequirements(driveSubsystem);
     }
-    
+    @Override
+    public void initialize(){
+        if (alliance.get() != Alliance.Red){
+            hubPosition = kBuleHubLocation;
+            SmartDashboard.putBoolean("isbluehub", true);
+        }else{
+            hubPosition = kRedHubLocation;
+            SmartDashboard.putBoolean("isbluehub", false);
+        }
+    }
+
     @Override
     public void execute(){
         Pose2d robotPose2d = driveSubsystem.getPose();
-        Translation2d toTarget = kBuleHubLocation.minus(robotPose2d.getTranslation());
+
+        if (alliance.get() != Alliance.Red){
+            toTarget = hubPosition.minus(robotPose2d.getTranslation());
+        }else{
+            toTarget = hubPosition.minus(robotPose2d.getTranslation());
+        }
+        
         targetAngle = toTarget.getAngle();
 
         currentAngle = driveSubsystem.getHeading();
-        double output = pidController.calculate(currentAngle, targetAngle.getDegrees());
+        double output = pidController.calculate(targetAngle.getDegrees()-currentAngle%360+180);
         
-        driveSubsystem.driveTank(output, -output);
+        driveSubsystem.driveTank(-output, output);
 
-        SmartDashboard.putNumber("targetAngle", targetAngle.getDegrees());
+        SmartDashboard.putNumber("deltaAngle", targetAngle.getDegrees()-currentAngle%360+180);
+        SmartDashboard.putNumber("output", output);
     }
 
     @Override

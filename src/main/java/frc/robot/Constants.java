@@ -33,10 +33,11 @@ public final class Constants {
     public static final double kGearboxRatio = 1.0/8.46;
     public static final double kWheelDiameterInMeters = Units.inchesToMeters(6);
 
-    public static final double kP = 0;
+    public static final double kP = 0.018;
     public static final double kI = 0;
-    public static final double kD = 0;
+    public static final double kD = 0.0006;
     public static final Translation2d kBuleHubLocation = new Translation2d(4.6116, 4.021);
+    public static final Translation2d kRedHubLocation = new Translation2d(12.9364, 4.021);
     public static final double kSHOOT_DISTANT = 1;  //meter
   }
 

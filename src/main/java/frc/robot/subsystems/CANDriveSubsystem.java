@@ -139,7 +139,7 @@ public class CANDriveSubsystem extends SubsystemBase {
     odometry.resetPosition(getOdometryAngle(), getLeftDistanceMeters(), getRightDistanceMeters(), pose);
   }
 
-  public static double getHeading() {
+  public double getHeading() {
     return -gyro.getAngle();
   }
 
