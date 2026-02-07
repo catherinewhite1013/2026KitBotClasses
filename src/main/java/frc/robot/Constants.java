@@ -4,6 +4,7 @@
 
 package frc.robot;
 
+import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.math.util.Units;
 
 /**
@@ -31,12 +32,18 @@ public final class Constants {
     public static final double kWheelWidth = 54.7; //cm
     public static final double kGearboxRatio = 1.0/8.46;
     public static final double kWheelDiameterInMeters = Units.inchesToMeters(6);
+
+    public static final double kP = 0;
+    public static final double kI = 0;
+    public static final double kD = 0;
+    public static final Translation2d kBuleHubLocation = new Translation2d(4.6116, 4.021);
+    public static final double kSHOOT_DISTANT = 1;  //meter
   }
 
   public static final class FuelConstants {
     // Motor controller IDs for Fuel Mechanism motors
-    public static final int FEEDER_MOTOR_ID = 5;
-    public static final int INTAKE_LAUNCHER_MOTOR_ID = 6;
+    public static final int FEEDER_MOTOR_ID = 6;
+    public static final int INTAKE_LAUNCHER_MOTOR_ID = 5;
 
     // Current limit and nominal voltage for fuel mechanism motors.
     public static final int FEEDER_MOTOR_CURRENT_LIMIT = 60;
@@ -45,12 +52,12 @@ public final class Constants {
     // Voltage values for various fuel operations. These values may need to be tuned
     // based on exact robot construction.
     // See the Software Guide for tuning information
-    public static final double INTAKING_FEEDER_VOLTAGE = -6;
-    public static final double INTAKING_INTAKE_VOLTAGE = 6;
-    public static final double LAUNCHING_FEEDER_VOLTAGE = 9;
-    public static final double LAUNCHING_LAUNCHER_VOLTAGE = 10.6;
-    public static final double SPIN_UP_FEEDER_VOLTAGE = -6;
-    public static final double SPIN_UP_SECONDS = 1;
+    public static final double INTAKING_FEEDER_VOLTAGE = -0.5;
+    public static final double INTAKING_INTAKE_VOLTAGE = 0.5;
+    public static final double LAUNCHING_FEEDER_VOLTAGE = 0.75;
+    public static final double LAUNCHING_LAUNCHER_VOLTAGE = 0.9;
+    public static final double SPIN_UP_FEEDER_VOLTAGE = -0.5;
+    public static final double SPIN_UP_SECONDS = 0.5;
   }
 
   public static final class OperatorConstants {

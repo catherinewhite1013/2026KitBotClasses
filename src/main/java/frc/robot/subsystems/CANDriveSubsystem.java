@@ -21,6 +21,7 @@ import edu.wpi.first.math.kinematics.DifferentialDriveOdometry;
 import edu.wpi.first.math.kinematics.DifferentialDriveWheelSpeeds;
 import edu.wpi.first.wpilibj.drive.DifferentialDrive;
 import edu.wpi.first.wpilibj.smartdashboard.Field2d;
+import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.Constants.DriveConstants;
 
@@ -42,6 +43,8 @@ public class CANDriveSubsystem extends SubsystemBase {
   private final DifferentialDriveOdometry odometry;
   private final DifferentialDriveKinematics kinematics = new DifferentialDriveKinematics(DriveConstants.kWheelWidth);
 
+  private static boolean isInRange = false;
+
   public CANDriveSubsystem() {
 
     new Thread(() -> {
@@ -53,13 +56,14 @@ public class CANDriveSubsystem extends SubsystemBase {
       }
     }).start();
 
+    SmartDashboard.putData("field", field);
+
     odometry = new DifferentialDriveOdometry(
         getOdometryAngle(),
         getLeftDistanceMeters(),
         getRightDistanceMeters(),
         Pose2d.kZero);
 
-    // create brushed motors for drive
 
     // set up differential drive class
     drive = new DifferentialDrive(leftLeader, rightLeader);
@@ -85,25 +89,40 @@ public class CANDriveSubsystem extends SubsystemBase {
     // follower. Resetting in case a new controller is swapped
     // in and persisting in case of a controller reset due to breaker trip
     config.follow(leftLeader);
-    leftFollower.configure(config, ResetMode.kResetSafeParameters,
-        PersistMode.kPersistParameters);
+    leftFollower.configure(config, ResetMode.kResetSafeParameters,PersistMode.kPersistParameters);
     config.follow(rightLeader);
-    rightFollower.configure(config, ResetMode.kResetSafeParameters,
-        PersistMode.kPersistParameters);
+    rightFollower.configure(config, ResetMode.kResetSafeParameters,PersistMode.kPersistParameters);
 
     // Remove following, then apply config to right leader
     config.disableFollowerMode();
-    rightLeader.configure(config, ResetMode.kResetSafeParameters,
-        PersistMode.kPersistParameters);
+    rightLeader.configure(config, ResetMode.kResetSafeParameters,PersistMode.kPersistParameters);
     // Set config to inverted and then apply to left leader. Set Left side inverted
     // so that postive values drive both sides forward
     config.inverted(true);
-    leftLeader.configure(config, ResetMode.kResetSafeParameters,
-        PersistMode.kPersistParameters);
+    leftLeader.configure(config, ResetMode.kResetSafeParameters,PersistMode.kPersistParameters);
   }
 
   @Override
   public void periodic() {
+    odometry.update(getOdometryAngle(), getLeftDistanceMeters(), getRightDistanceMeters());
+
+    SmartDashboard.putNumber("odometryx", getPoseX());
+    SmartDashboard.putNumber("odometryY", getPoseY());
+    SmartDashboard.putNumber("heading", getHeading());
+    SmartDashboard.putNumber("Left Encoder", getLeftDistanceMeters());
+    SmartDashboard.putNumber("Right Encoder", getRightDistanceMeters());
+    field.setRobotPose(getPose());
+    Pose2d robotPose2d = getPose();
+    double distant = robotPose2d.getTranslation().getDistance(kBuleHubLocation);
+    
+    if (distant <= kSHOOT_DISTANT){
+      isInRange = true;
+    }else{
+      isInRange = false;
+    }
+    SmartDashboard.putBoolean("isInRange", isInRange);
+    SmartDashboard.putNumber("distant", distant);
+    
   }
 
   public void driveArcade(double xSpeed, double zRotation) {
@@ -121,16 +140,16 @@ public class CANDriveSubsystem extends SubsystemBase {
   }
 
   public static double getHeading() {
-    return gyro.getAngle();
+    return -gyro.getAngle();
   }
 
   public double getLeftDistanceMeters() {
-    return leftRelativeEncoder.getPosition() * DriveConstants.kWheelDiameterInMeters * Math.PI
+    return -leftRelativeEncoder.getPosition() * DriveConstants.kWheelDiameterInMeters * Math.PI
         * DriveConstants.kGearboxRatio;
   }
 
   public double getRightDistanceMeters() {
-    return rightRelativeEncoder.getPosition() * DriveConstants.kWheelDiameterInMeters * Math.PI
+    return -rightRelativeEncoder.getPosition() * DriveConstants.kWheelDiameterInMeters * Math.PI
         * DriveConstants.kGearboxRatio;
   }
 
@@ -138,8 +157,16 @@ public class CANDriveSubsystem extends SubsystemBase {
     return odometry.getPoseMeters();
   }
 
+  public double getPoseX(){
+    return odometry.getPoseMeters().getX();
+  }
+
+  public double getPoseY(){
+    return odometry.getPoseMeters().getY();
+  }
+
   public Rotation2d getOdometryAngle() {
-    double angle = getHeading() + 180;
+    double angle = getHeading();
     return Rotation2d.fromDegrees(angle);
   }
 
@@ -152,4 +179,9 @@ public class CANDriveSubsystem extends SubsystemBase {
     DifferentialDriveWheelSpeeds wheelSpeeds = new DifferentialDriveWheelSpeeds(leftVelocity, rightVelocity);
     return kinematics.toChassisSpeeds(wheelSpeeds);
   }
+
+  public void driveTank(double leftSpeed,double rightSpeed){
+    drive.tankDrive(leftSpeed, rightSpeed);
+  }
+  
 }
