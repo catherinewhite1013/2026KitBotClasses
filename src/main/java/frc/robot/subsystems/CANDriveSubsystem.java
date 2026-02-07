@@ -13,17 +13,20 @@ import com.revrobotics.spark.config.SparkMaxConfig;
 import com.studica.frc.AHRS;
 import com.studica.frc.AHRS.NavXComType;
 
+import edu.wpi.first.math.VecBuilder;
+import edu.wpi.first.math.estimator.DifferentialDrivePoseEstimator;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
 import edu.wpi.first.math.kinematics.DifferentialDriveKinematics;
-import edu.wpi.first.math.kinematics.DifferentialDriveOdometry;
 import edu.wpi.first.math.kinematics.DifferentialDriveWheelSpeeds;
+import edu.wpi.first.math.util.Units;
 import edu.wpi.first.wpilibj.drive.DifferentialDrive;
 import edu.wpi.first.wpilibj.smartdashboard.Field2d;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.Constants.DriveConstants;
+import frc.robot.LimelightHelpers;
 
 import static frc.robot.Constants.DriveConstants.*;
 
@@ -40,8 +43,9 @@ public class CANDriveSubsystem extends SubsystemBase {
   private static final AHRS gyro = new AHRS(NavXComType.kMXP_SPI);
   public static double heading;
   private final Field2d field = new Field2d();
-  private final DifferentialDriveOdometry odometry;
   private final DifferentialDriveKinematics kinematics = new DifferentialDriveKinematics(DriveConstants.kWheelWidth);
+
+  private final DifferentialDrivePoseEstimator poseEstimator;
 
   private static boolean isInRange = false;
 
@@ -58,12 +62,14 @@ public class CANDriveSubsystem extends SubsystemBase {
 
     SmartDashboard.putData("field", field);
 
-    odometry = new DifferentialDriveOdometry(
+    poseEstimator = new DifferentialDrivePoseEstimator(
+        K_DIFFERENTIAL_DRIVE_KINEMATICS,
         getOdometryAngle(),
         getLeftDistanceMeters(),
         getRightDistanceMeters(),
-        Pose2d.kZero);
-
+        new Pose2d(),
+        VecBuilder.fill(0.05, 0.05, Units.degreesToRadians(5)),
+        VecBuilder.fill(0.5, 0.5, Units.degreesToRadians(30)));
 
     // set up differential drive class
     drive = new DifferentialDrive(leftLeader, rightLeader);
@@ -89,22 +95,24 @@ public class CANDriveSubsystem extends SubsystemBase {
     // follower. Resetting in case a new controller is swapped
     // in and persisting in case of a controller reset due to breaker trip
     config.follow(leftLeader);
-    leftFollower.configure(config, ResetMode.kResetSafeParameters,PersistMode.kPersistParameters);
+    leftFollower.configure(config, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
     config.follow(rightLeader);
-    rightFollower.configure(config, ResetMode.kResetSafeParameters,PersistMode.kPersistParameters);
+    rightFollower.configure(config, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
 
     // Remove following, then apply config to right leader
     config.disableFollowerMode();
-    rightLeader.configure(config, ResetMode.kResetSafeParameters,PersistMode.kPersistParameters);
+    rightLeader.configure(config, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
     // Set config to inverted and then apply to left leader. Set Left side inverted
     // so that postive values drive both sides forward
     config.inverted(true);
-    leftLeader.configure(config, ResetMode.kResetSafeParameters,PersistMode.kPersistParameters);
+    leftLeader.configure(config, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
   }
+
 
   @Override
   public void periodic() {
-    odometry.update(getOdometryAngle(), getLeftDistanceMeters(), getRightDistanceMeters());
+    
+    updateOdometry();
 
     SmartDashboard.putNumber("odometryx", getPoseX());
     SmartDashboard.putNumber("odometryY", getPoseY());
@@ -114,29 +122,25 @@ public class CANDriveSubsystem extends SubsystemBase {
     field.setRobotPose(getPose());
     Pose2d robotPose2d = getPose();
     double distant = robotPose2d.getTranslation().getDistance(kBuleHubLocation);
-    
-    if (distant <= kSHOOT_DISTANT){
+
+    if (distant <= kSHOOT_DISTANT) {
       isInRange = true;
-    }else{
+    } else {
       isInRange = false;
     }
     SmartDashboard.putBoolean("isInRange", isInRange);
     SmartDashboard.putNumber("distant", distant);
-    
-  }
-
-  public void driveArcade(double xSpeed, double zRotation) {
-    drive.arcadeDrive(xSpeed, zRotation);
   }
 
   // ------------------gyro---------------------
+
   public void zeroHeading() {
     gyro.reset();
     heading = getHeading();
   }
 
   public void resetPose(Pose2d pose) {
-    odometry.resetPosition(getOdometryAngle(), getLeftDistanceMeters(), getRightDistanceMeters(), pose);
+    poseEstimator.resetPosition(getOdometryAngle(), getLeftDistanceMeters(), getRightDistanceMeters(), pose);
   }
 
   public double getHeading() {
@@ -154,15 +158,15 @@ public class CANDriveSubsystem extends SubsystemBase {
   }
 
   public Pose2d getPose() {
-    return odometry.getPoseMeters();
+    return poseEstimator.getEstimatedPosition();
   }
 
-  public double getPoseX(){
-    return odometry.getPoseMeters().getX();
+  public double getPoseX() {
+    return poseEstimator.getEstimatedPosition().getX();
   }
 
-  public double getPoseY(){
-    return odometry.getPoseMeters().getY();
+  public double getPoseY() {
+    return poseEstimator.getEstimatedPosition().getY();
   }
 
   public Rotation2d getOdometryAngle() {
@@ -180,8 +184,36 @@ public class CANDriveSubsystem extends SubsystemBase {
     return kinematics.toChassisSpeeds(wheelSpeeds);
   }
 
-  public void driveTank(double leftSpeed,double rightSpeed){
+  //----------------drive----------------
+
+  public void driveTank(double leftSpeed, double rightSpeed) {
     drive.tankDrive(leftSpeed, rightSpeed);
   }
+
+    public void driveArcade(double xSpeed, double zRotation) {
+    drive.arcadeDrive(xSpeed, zRotation);
+  }
   
+  //----------------vision---------------
+
+  public void updateOdometry() {
+    poseEstimator.update(getOdometryAngle(), getLeftDistanceMeters(),
+        getRightDistanceMeters());
+
+    boolean doRejectUpdate = false;
+
+    LimelightHelpers.SetRobotOrientation("limelight",
+     poseEstimator.getEstimatedPosition().getRotation().getDegrees(),
+        0, 0, 0, 0, 0);
+
+    LimelightHelpers.PoseEstimate mt2 = LimelightHelpers.getBotPoseEstimate_wpiBlue_MegaTag2("limelight");
+
+    if (Math.abs(getHeading()) >= 720 || mt2.tagCount <= 1) {
+      doRejectUpdate = true;
+    }
+    if (!doRejectUpdate) {
+      poseEstimator.addVisionMeasurement(mt2.pose, mt2.timestampSeconds);
+    }
+  }
+
 }

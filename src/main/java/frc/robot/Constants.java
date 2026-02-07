@@ -5,6 +5,7 @@
 package frc.robot;
 
 import edu.wpi.first.math.geometry.Translation2d;
+import edu.wpi.first.math.kinematics.DifferentialDriveKinematics;
 import edu.wpi.first.math.util.Units;
 
 /**
@@ -39,6 +40,9 @@ public final class Constants {
     public static final Translation2d kBuleHubLocation = new Translation2d(4.6116, 4.021);
     public static final Translation2d kRedHubLocation = new Translation2d(12.9364, 4.021);
     public static final double kSHOOT_DISTANT = 1;  //meter
+
+    public static final DifferentialDriveKinematics K_DIFFERENTIAL_DRIVE_KINEMATICS = 
+                        new DifferentialDriveKinematics(0.545); //meter
   }
 
   public static final class FuelConstants {

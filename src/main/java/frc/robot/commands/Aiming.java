@@ -15,12 +15,14 @@ import edu.wpi.first.wpilibj2.command.Command;
 import frc.robot.subsystems.CANDriveSubsystem;
 
 public class Aiming extends Command{
-    private final CANDriveSubsystem driveSubsystem;
-    private Rotation2d targetAngle;
+    private final CANDriveSubsystem driveSubsystem; 
     private final PIDController pidController;
+
+    private Rotation2d targetAngle;   
     private static double currentAngle;
     private static Translation2d toTarget;
     private static Translation2d hubPosition;
+
     Optional<Alliance> alliance = DriverStation.getAlliance();
 
     public Aiming(CANDriveSubsystem driveSubsystem){
@@ -31,6 +33,9 @@ public class Aiming extends Command{
 
         addRequirements(driveSubsystem);
     }
+
+
+
     @Override
     public void initialize(){
         if (alliance.get() != Alliance.Red){
